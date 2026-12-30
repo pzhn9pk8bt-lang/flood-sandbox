@@ -29,6 +29,35 @@ Press Control-C in the Terminal window to stop Ultron.
 
 More detail: [Phone web app](../user-guide/phone.md).
 
+## Use Ultron instead of Siri
+
+Apple doesn't let any app replace Siri. A Shortcut gets close: you say "Ultron", ask, and hear Ultron's answer.
+Pair the iPhone first (above). You need the **PC address** and **Pairing key** from **Settings > Phone**.
+
+In the iPhone's **Shortcuts** app, make a new shortcut named **Ultron** with these actions, in order:
+
+1. **Dictate Text**
+2. **Get Contents of URL**
+    - URL: the PC address followed by `/v1/ultron/ask`, like `https://my-mac.tail1234.ts.net/v1/ultron/ask`
+    - Method: **POST**
+    - Headers: add `x-ultron-phone` with the pairing key as its value
+    - Request Body: **JSON**, with one **Text** field: key `text`, value **Dictated Text**
+3. **Get Dictionary Value**: get the value for `text` in **Contents of URL**
+4. **Speak Text**: **Dictionary Value**
+
+Run it once by hand and allow what it asks for. Then choose how to start it:
+
+- **Just say "Ultron"** (iOS 18 or newer): **Settings > Accessibility > Vocal Shortcuts**, add one, choose the
+  Ultron shortcut and record the word "Ultron".
+- **"Siri, Ultron"**: works as soon as the shortcut has that name.
+- **Action button**: on iPhones that have one, **Settings > Action Button > Shortcut > Ultron**.
+
+To stop Siri from answering as well, turn off its wake phrase and side button in Siri's settings. "Siri, Ultron" then
+stops working too, so set up one of the other two first.
+
+Follow-up questions work for ten minutes. The Mac must be awake with Ultron running, and Tailscale must be on.
+The shortcut holds your pairing key: don't share the shortcut. If the key gets out, press **Unpair all phones**.
+
 ## What doesn't work here
 
 | Feature | Mac | iPhone |
@@ -36,4 +65,4 @@ More detail: [Phone web app](../user-guide/phone.md).
 | Talk, type, camera questions | Yes | Yes, through the Mac |
 | Pilot (controls the mouse or screen) | No | No |
 | Floating desktop orb and tray icon | No | No |
-| Hands-free wake word from the desktop app | No | No, tap to talk |
+| Hands-free wake word | No | Through a Vocal Shortcut (above) |

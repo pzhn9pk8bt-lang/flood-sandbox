@@ -1,7 +1,7 @@
 > **This copy is set up for Mac + iPhone.** It is based on
 > [codeWithNitish01/OpenUltron](https://github.com/codeWithNitish01/OpenUltron) (Apache 2.0) at commit
 > `de6b3eb`. Changes: a Mac launcher (`Start Ultron.command`), Tailscale's Mac app is found when pairing a
-> phone, and the upstream GitHub workflows are left out.
+> phone, a `/v1/ultron/ask` address for Siri Shortcuts, and the upstream GitHub workflows are left out.
 > **Start here: [Mac + iPhone setup](docs/getting-started/mac-iphone.md)**
 
 <div align="center">

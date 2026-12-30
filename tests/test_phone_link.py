@@ -298,3 +298,52 @@ def test_tailscale_wants_a_click_or_is_missing(monkeypatch, tmp_path):
     assert phone_link.serve(8000) == {"state": "manual"}
     phone_link.pair()
     phone_link.unpair()
+
+
+def test_siri_asks_with_flat_json_and_follows_up(client, monkeypatch):
+    from ultron.server import ultron_brain
+
+    seen = []
+
+    def fake_reply(conversation_id, messages):
+        seen.append((conversation_id, [m["content"] for m in messages]))
+        return f"answer {len(seen)}", False
+
+    monkeypatch.setattr(ultron_brain, "reply", fake_reply)
+    monkeypatch.setattr(ultron_brain, "_ask_history", [])
+    # A Shortcut sends no Origin, only the key.
+    siri = {"host": "pc.tail1234.ts.net"}
+    ask = {"text": "What time is it?"}
+    assert client.post("/v1/ultron/ask", headers=siri, json=ask).status_code == 403
+    assert not seen
+
+    siri["x-ultron-phone"] = client.post("/v1/ultron/phone", headers=LOCAL).json()[
+        "key"
+    ]
+    r = client.post("/v1/ultron/ask", headers=siri, json=ask)
+    assert r.json() == {"text": "answer 1", "draft_pending": False}
+    client.post("/v1/ultron/ask", headers=siri, json={"text": "And in Tokyo?"})
+    assert seen[1] == ("siri", ["What time is it?", "answer 1", "And in Tokyo?"])
+
+    # Ten quiet minutes later it starts afresh, and it never keeps more than six turns.
+    monkeypatch.setattr(ultron_brain, "_ask_last", float("-inf"))
+    client.post("/v1/ultron/ask", headers=siri, json={"text": "Hello"})
+    assert seen[2][1] == ["Hello"]
+    for _ in range(8):
+        client.post("/v1/ultron/ask", headers=siri, json={"text": "More"})
+    assert len(ultron_brain._ask_history) == 12
+    assert (
+        client.post("/v1/ultron/ask", headers=siri, json={"text": ""}).status_code
+        == 422
+    )
+
+    # A failure is a sentence to say, and is not remembered as an answer.
+    def broken(conversation_id, messages):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(ultron_brain, "reply", broken)
+    before = list(ultron_brain._ask_history)
+    r = client.post("/v1/ultron/ask", headers=siri, json=ask)
+    assert r.status_code == 200 and r.json()["text"]
+    assert "secret detail" not in r.text
+    assert ultron_brain._ask_history == before

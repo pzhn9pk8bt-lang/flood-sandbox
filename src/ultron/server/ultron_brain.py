@@ -2673,6 +2673,50 @@ def ultron_reply(req: _ReplyRequest, request: Request) -> dict[str, Any]:
     return {"text": text, "draft_pending": pending}
 
 
+class _AskRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+# Siri has no memory of its own, so the last few turns are kept here (in memory only).
+_ASK_TURNS = 6
+_ASK_FORGET_S = 600
+_ask_lock = threading.Lock()
+_ask_history: list[dict[str, Any]] = []
+_ask_last = 0.0
+
+
+@ultron_router.post("/v1/ultron/ask")
+def ultron_ask(req: _AskRequest, request: Request) -> dict[str, Any]:
+    """One question in, one answer out: for a Siri Shortcut, which sends flat JSON.
+
+    Follow-ups work for ten minutes. The text was dictated, so a pending action keeps
+    the same Voice ID rule as any spoken reply."""
+    global _ask_last
+    _check(request, json_body=True)
+    question = {"role": "user", "content": req.text}
+    with _ask_lock:
+        if time.monotonic() - _ask_last > _ASK_FORGET_S:
+            _ask_history.clear()
+        messages = [*_ask_history, question]
+    try:
+        answer = ultron_reply(
+            _ReplyRequest(conversation_id="siri", messages=messages, spoken=True),
+            request,
+        )
+    except Exception as exc:  # said aloud: a Shortcut can't show an HTTP error
+        logger.warning("Ultron ask failed: %s", type(exc).__name__)
+        cause = exc.__cause__ if isinstance(exc, HTTPException) else exc
+        message = _explain_brain_error(cause or exc)["message"]
+        return {"text": message, "draft_pending": False}
+    with _ask_lock:
+        _ask_history.extend(
+            [question, {"role": "assistant", "content": answer["text"]}]
+        )
+        del _ask_history[: -2 * _ASK_TURNS]
+        _ask_last = time.monotonic()
+    return answer
+
+
 @ultron_router.post("/v1/ultron/reply/stream")
 def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingResponse:
     """Plain-text stream of the answer, so speech can start on the first sentence.
